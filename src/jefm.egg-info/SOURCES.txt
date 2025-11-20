@@ -1,0 +1,11 @@
+README.md
+pyproject.toml
+src/jefm/__init__.py
+src/jefm/algorithms.py
+src/jefm/distributions.py
+src/jefm/models.py
+src/jefm/plotting.py
+src/jefm.egg-info/PKG-INFO
+src/jefm.egg-info/SOURCES.txt
+src/jefm.egg-info/dependency_links.txt
+src/jefm.egg-info/top_level.txt
