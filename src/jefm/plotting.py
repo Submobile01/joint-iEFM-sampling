@@ -2,46 +2,63 @@ import torch
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
 
-def visualize_two_sets(
-    prior_samples,
-    simulated_samples,
-    prior_label="Target",
-    sim_label="Simulated",
-    title_prefix="Target vs Simulated Samples",
-    figsize=(4, 4),          # size per subplot
-    prior_kwargs=None,
-    sim_kwargs=None,
+def visualize_m_samples(
+    samples_list,
+    labels=None,
+    title_prefix="Samples comparison",
+    figsize=(4, 4),              # size per subplot
+    scatter_kwargs_list=None,    # optional list of dicts, one per set
 ):
     """
-    Visualize 2D projections of two n-dim sample sets on consecutive pairs
+    Visualize 2D projections of m n-dim sample sets on consecutive pairs
     of dimensions: (0,1), (1,2), ..., (d-2, d-1).
 
-    prior_samples:     (N, d) torch.Tensor or np.ndarray
-    simulated_samples: (N, d) torch.Tensor or np.ndarray
+    samples_list: list/tuple of length m, each element is (N_i, d) tensor/ndarray
+    labels:       list of length m with names for each sample set
     """
 
-    # ---- defaults for scatter styles ----
-    prior_kwargs = prior_kwargs or dict(s=15, alpha=0.6, edgecolors="none")
-    sim_kwargs   = sim_kwargs   or dict(s=15, alpha=0.6, edgecolors="none")
+    if not isinstance(samples_list, (list, tuple)) or len(samples_list) == 0:
+        raise ValueError("samples_list must be a non-empty list/tuple of arrays/tensors.")
+
+    m = len(samples_list)
 
     def to_np(x):
         if torch.is_tensor(x):
             return x.detach().cpu().numpy()
         return x
 
-    prior_np = to_np(prior_samples)
-    sim_np   = to_np(simulated_samples)
+    # Convert all to numpy and check dimensions
+    np_list = [to_np(x) for x in samples_list]
 
-    if prior_np.shape != sim_np.shape:
+    first = np_list[0]
+    if first.ndim != 2:
+        raise ValueError(f"Expected (N, d) arrays/tensors; got shape {first.shape} for first set.")
+
+    _, d = first.shape
+    if d < 2:
+        raise ValueError("Need at least 2 dimensions to make 2D projections.")
+
+    # Make sure all have same dimensionality d
+    for idx, arr in enumerate(np_list):
+        if arr.ndim != 2 or arr.shape[1] != d:
+            raise ValueError(
+                f"All sets must be (N_i, d) with same d. "
+                f"Set {idx} has shape {arr.shape}, expected d={d}."
+            )
+
+    # Default labels if not provided
+    if labels is None:
+        labels = [f"set {i}" for i in range(m)]
+    if len(labels) != m:
+        raise ValueError(f"labels must have length {m}, got {len(labels)}.")
+
+    # Optional per-set scatter kwargs
+    if scatter_kwargs_list is None:
+        scatter_kwargs_list = [dict(s=15, alpha=0.6, edgecolors="none")] * m
+    elif len(scatter_kwargs_list) != m:
         raise ValueError(
-            f"Shape mismatch: prior {prior_np.shape}, simulated {sim_np.shape}"
+            f"scatter_kwargs_list must have length {m}, got {len(scatter_kwargs_list)}."
         )
-
-    if prior_np.ndim != 2:
-        raise ValueError(f"Expected (N, d) arrays; got shape {prior_np.shape}")
-
-    N, d = prior_np.shape
-
 
     num_plots = d - 1
 
@@ -52,17 +69,17 @@ def visualize_two_sets(
         figsize=(figsize[0] * num_plots, figsize[1]),
         squeeze=False,
     )
-    axes = axes[0]  # since we created 1 row
+    axes = axes[0]  # one row
 
     for k in range(num_plots):
         i, j = k, k + 1
         ax = axes[k]
 
-        prior_x, prior_y = prior_np[:, i], prior_np[:, j]
-        sim_x,   sim_y   = sim_np[:, i],   sim_np[:, j]
-
-        ax.scatter(prior_x, prior_y, label=prior_label, **prior_kwargs)
-        ax.scatter(sim_x,   sim_y,   label=sim_label,   **sim_kwargs)
+        # plot each set on the same axes
+        for idx, arr in enumerate(np_list):
+            x_ij, y_ij = arr[:, i], arr[:, j]
+            kw = scatter_kwargs_list[idx]
+            ax.scatter(x_ij, y_ij, label=labels[idx], **kw)
 
         ax.set_xlabel(f"dim {i}")
         ax.set_ylabel(f"dim {j}")
